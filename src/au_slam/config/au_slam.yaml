@@ -1,0 +1,23 @@
+au_slam_node:
+  ros__parameters:
+    map_resolution: 0.025
+    map_width: 800
+    map_height: 800
+    map_origin_x: -10.0
+    map_origin_y: -10.0
+
+    log_odds_occ: 0.85 
+    log_odds_free: -0.40
+    log_odds_min: -2.0
+    log_odds_max: 3.5
+    
+    map_frame: "map"
+    odom_frame: "odom"
+    base_frame: "base_footprint"
+
+    min_travel_distance: 0.05
+    min_travel_angle: 0.05
+    xy_range: 0.08
+    xy_step: 0.05
+    yaw_range: 0.08
+    yaw_step: 0.02
