@@ -1,5 +1,5 @@
 /**
- * @file au_slam_node.hpp
+ * @file au_slam_node.cpp
  * @brief 練習用SLAM
  * 
  * 基本的なAMCLの実装
