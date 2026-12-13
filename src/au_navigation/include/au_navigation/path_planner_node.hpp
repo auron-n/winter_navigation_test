@@ -5,7 +5,7 @@
  * @brief A*などを使った経路作成
  * 
  * A*などを使った経路作成
- * 入力: /amcl_pose (geometry_msgs::msg::PoseWithCovarianceStamped), /map（nav_msgs::msg::OccupancyGrid), /goal_pose(geometry_msgs::msg::PoseStamped)
+ * 入力: /amcl_pose (geometry_msgs::msg::PoseWithCovarianceStamped), /costmap（nav_msgs::msg::OccupancyGrid), /goal_pose(geometry_msgs::msg::PoseStamped)
  * 出力: /plan (nav_msgs::msg::Path)
  */
 
