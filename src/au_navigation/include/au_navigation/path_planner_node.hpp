@@ -31,15 +31,21 @@ namespace winter_navigation_test {
 
 namespace au_navigation {
 
-class AuPathPlannerNode : public rclcpp::Node {
-public:
-    explicit AuPathPlannerNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
-    ~AuPathPlannerNode() override = default;
+struct AStarNode {
+    int x;
+    int y;
 
-    /**
-     * @brief コストマップコールバック (テストからも利用可能)
-     */
-    void Costmap(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg);
+    double g;
+    double h;
+    double f;
+};
+
+class PathPlannerNode : public rclcpp::Node 
+{
+public:
+    explicit PathPlannerNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+    ~PathPlannerNode() override = default;
+
 private:
     /**
      * @brief パラメーターの再設定
@@ -47,24 +53,19 @@ private:
     void declareParameters();
 
     /**
-     * @brief /amcl_pose のコールバック
+     * @brief tfから座標を取る
      */
-    void amclPoseCallback(const geometry_msgs::msg::PoseWithCovarianceStamped msg);
+    bool getRobotPose();
 
     /**
      * @brief /map のコールバック
      */
-    void mapCallback(const nav_msgs::msg::OccupancyGrid msg);
+    void mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr grid_msg);
 
     /**
      * @brief /goal_pose のコールバック
      */
-    void goalPoseCallback(const geometry_msgs::msg::PoseStamped msg);
-
-    /**
-     * @brief A*探索
-     */
-    std::vector<std::pair<int, int>> aStarSearch();
+    void goalPoseCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
 
     /**
      * @brief グリッドのインデックス (gx, gy) を算出
@@ -73,7 +74,7 @@ private:
      * @param wy ワールド座標wy
      * @return std::pair<int, int> グリッドのインデックス
      */
-    std::pair<int, int> worldToGrid(double wx, double wy) const;
+    std::pair<int, int> worldToGrid(double wx, double wy);
 
     /**
      * @brief ワールド座標 (wx, wy) を算出
@@ -82,9 +83,104 @@ private:
      * @param gy グリッドのインデックスgy
      * @return std::pair<double, double> ワールド座標 (wx, wy)
      */
-    std::pair<double, double> gridToWorld(int gx, int gy) const;
+    std::pair<double, double> gridToWorld(int gx, int gy);
 
+    /**
+     * @brief 座標が範囲内に収まっているかをcheckする関数
+     * @param x グリッドX座標
+     * @param y グリッドY座標 
+     * @return true 収まっている
+     * @return false 範囲外
+     */
+    bool isInsideGrid(int x, int y);
 
+    /**
+     * @brief 座標が通行可能かチェックする関数（100未満を通行可能と判定）
+     * @param x グリッドX座標
+     * @param y グリッドY座標
+     * @return true 通行可能
+     * @return false 通行不可能
+     */
+    bool isPassable(int x, int y);
+
+    /**
+     * @brief grid座標を1次元indexに変換する関数
+     * @param x グリッドX座標
+     * @param y グリッドY座標
+     * @return std::size_t 1次元index
+     */
+    std::size_t gridIndex(int x, int y) const;
+
+    /**
+     * @brief 指定セルから最も近い通行可能セルを探す関数 (max_radius_cells内)
+     * @param x 指定X座標
+     * @param y 指定Y座標
+     * @param max_radius_cells 探す最大の半径（グリッドの値）
+     * @return std::optional<std::pair<int, int>> 最も近い通行可能セル
+     */
+    std::optional<std::pair<int, int>> findNearestPassable(int x, int y, int max_radius_cells);
+
+    /**
+     * @brief A*探索
+     * @param start_x スタートグリッドX座標
+     * @param start_y スタートグリッドY座標
+     * @param goal_x ゴールグリッドX座標
+     * @param goal_y ゴールグリッドY座標
+     * @return std::vector<std::pair<int, int>> グリッドの座標を集めたパス
+     */
+    std::vector<std::pair<int, int>> aStar(int start_x, int start_y, int goal_x, int goal_y);
+
+    // インターフェース
+    rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr costmap_sub_;
+    rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_pose_sub_;
+    rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;
+
+    // TF
+    std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+    std::shared_ptr<tf2_ros::TransformListener> tf_listener;
+
+    // timer
+    rclcpp::TimerBase::SharedPtr timer_;
+
+    // A*が使用するCostmap（costmap_generator_node から受信した最新マップ）
+    // 1次元配列 (index = y * width_ + x) で保持する
+    std::vector<uint8_t> planning_grid_;
+
+    // Frame / Topic names
+    std::string map_frame_     = "map";
+    std::string base_frame_    = "base_footprint";
+    std::string costmap_topic_ = "costmap";
+    std::string goal_topic_    = "/goal_pose";
+    std::string path_topic_    = "/plan";
+
+    // A*コスト
+    double cost_factor_ = 0.05;
+
+    // スタート/ゴールが通行不可セルにある場合に、最寄りの通行可能セルを探す半径 [m]
+    // 0.0 にするとスナップしない
+    double start_snap_radius_ = 0.5;
+    double goal_snap_radius_  = 0.3;
+
+    // map information
+    unsigned int width_ = 0;
+    unsigned int height_ = 0;
+
+    double resolution_ = 0.0;
+
+    double origin_x_ = 0.0;
+    double origin_y_ = 0.0;
+
+    bool has_map_ = false;
+
+    // Robot座標
+    double robot_x_ = 0.0;
+    double robot_y_ = 0.0;
+
+    bool has_pose_ = false;
+
+    // Goal座標
+    double goal_x_ = 0.0;
+    double goal_y_ = 0.0;
 };
 
 }
