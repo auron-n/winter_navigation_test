@@ -39,7 +39,7 @@ ament_target_dependencies(path_planner_node
   tf2_geometry_msgs
   visualization_msgs
 )
-amend_target_dependencies(path_follower_node
+ament_target_dependencies(path_follower_node
   rclcpp
   rcl_interfaces
   nav_msgs
