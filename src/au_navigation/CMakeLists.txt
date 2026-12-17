@@ -19,6 +19,9 @@ find_package(visualization_msgs REQUIRED)
 
 include_directories(include)
 
+add_executable(path_follower_node
+  src/path_follower_node.cpp
+)
 add_executable(path_planner_node
   src/path_planner_node.cpp
 )
@@ -36,12 +39,26 @@ ament_target_dependencies(path_planner_node
   tf2_geometry_msgs
   visualization_msgs
 )
+amend_target_dependencies(path_follower_node
+  rclcpp
+  rcl_interfaces
+  nav_msgs
+  geometry_msgs
+  sensor_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+)
 ament_target_dependencies(costmap_generator_node
   rclcpp
   nav_msgs
 )
 install(TARGETS
   path_planner_node
+  DESTINATION lib/${PROJECT_NAME}
+)
+install(TARGETS
+  path_follower_node
   DESTINATION lib/${PROJECT_NAME}
 )
 install(TARGETS
