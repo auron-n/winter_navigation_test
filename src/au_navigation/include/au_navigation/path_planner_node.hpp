@@ -130,6 +130,62 @@ private:
      */
     std::vector<std::pair<int, int>> aStar(int start_x, int start_y, int goal_x, int goal_y);
 
+    /**
+     * @brief B-spline
+     * @param path A*探索で作られたパス
+     * @return std::vector<std::pair<int, int>> 滑らかになったパス
+     */
+    std::vector<std::pair<double, double>> bsplineSmoothPath(
+        const std::vector<std::pair<int, int>>& path
+    );
+
+    // b-spline関係
+    std::vector<std::pair<double, double>> extractImportantPoints(
+        const std::vector<std::pair<int, int>>& path
+    );
+
+    void simplifyPathRecursive(
+        const std::vector<std::pair<double, double>>& points,
+        int start,
+        int end,
+        double tolerance,
+        std::vector<bool>& keep
+    );
+
+    double pointToLineDistance(
+        const std::pair<double, double>& point,
+        const std::pair<double, double>& line_start,
+        const std::pair<double, double>& line_end
+    );
+
+    bool isSmoothPathValid(const std::vector<std::pair<double, double>>& path);
+
+    double calculatePathLength(const std::vector<std::pair<double, double>>& path);
+
+    double calculateCurvatureCost(const std::vector<std::pair<double, double>>& path);
+
+    double calculateSmoothnessCost(const std::vector<std::pair<double, double>>& path);
+
+    // パス上のサンプル点が通るコストマップ値の平均 (0.0〜1.0 に正規化)
+    double calculateObstacleCost(const std::vector<std::pair<double, double>>& path);
+
+    double calculateControlPointSmoothnessCost(
+        const std::vector<std::pair<double, double>>& control_points
+    );
+
+    double calculatePathCost(
+        const std::vector<std::pair<double, double>>& path,
+        const std::vector<std::pair<double, double>>& control_points,
+        double base_length,
+        double base_curvature,
+        double base_smoothness,
+        double base_control_smoothness
+    );
+
+    std::vector<std::pair<double, double>> evaluateBSplinePath(
+        const std::vector<std::pair<double, double>>& control_points
+    );
+
     // インターフェース
     rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr costmap_sub_;
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_pose_sub_;
@@ -160,6 +216,25 @@ private:
     // 0.0 にするとスナップしない
     double start_snap_radius_ = 0.5;
     double goal_snap_radius_  = 0.3;
+
+    // B-spline parameters
+    double bspline_length_weight_     = 1.0;
+    double bspline_curvature_weight_  = 1.0;
+    double bspline_smoothness_weight_ = 3.0;  // 滑らかさの程度を設定する関数
+
+    // 障害物(膨張領域)への近さに対するペナルティの重み
+    double bspline_obstacle_cost_weight_ = 150.0;
+
+    int bspline_smoothing_iterations_ = 5;  // 何回平滑化を行うか
+
+    double bspline_control_point_step_   = 0.05;
+    int bspline_optimization_iterations_ = 20;
+    int bspline_samples_per_segment_     = 10;
+
+    // A*経路から重要点を抽出する際の閾値
+    double bspline_turning_angle_threshold_ = 10.0;
+
+    double bspline_simplification_tolerance_ = 0.10;
 
     // map information
     unsigned int width_ = 0;
