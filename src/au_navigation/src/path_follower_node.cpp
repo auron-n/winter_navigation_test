@@ -36,16 +36,6 @@ void limitVector(double& x, double& y, double limit)
     }
 }
 
-
-void limitBector(double& x, double& y, double limit)
-{
-    const double magnitude = std::hypot(x, y);
-    if (magnitude > limit) {
-        x *= limit / magnitude;
-        y *= limit / magnitude;
-    }
-}
-
 bool finitePoint(const geometry_msgs::msg::PoseStamped& pose)
 {
     return std::isfinite(pose.pose.position.x) && std::isfinite(pose.pose.position.y);
@@ -262,7 +252,7 @@ void PathFollowerNode::pathCallback(const nav_msgs::msg::Path::ConstSharedPtr ms
         }
         if (ds > 1e-4) {
             const int steps = std::max(1, static_cast<int>(std::ceil(ds / kPathStep - 1e-9)));
-            for (int step = 1; step < steps; ++step) {
+            for (int step = 1; step <= steps; ++step) {
                 const double fraction = static_cast<double>(step) / steps;
                 path_.push_back({start.x + fraction * (x - start.x),
                                  start.y + fraction * (y - start.y),
