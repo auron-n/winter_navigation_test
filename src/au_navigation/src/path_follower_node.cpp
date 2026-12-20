@@ -132,19 +132,11 @@ PathFollowerNode::PathFollowerNode(const rclcpp::NodeOptions & options)
     }
     if (!std::isfinite(lookahead_gain_) || lookahead_gain_ < 0.0 ||
         min_lookahead_ > max_lookahead_ || map_frame_.empty() || base_frame_.empty() ||
-        (heading_mode_ != "fixed" && heading_mode_ != "hold" && heading_mode_ != "tangent")) {
+        (heading_mode_ != "fixed" && heading_mode_ != "hold" && heading_mode_ != "tangent" || heading_mode_ != "diff")) {
         throw std::invalid_argument("Invalid path follower configuration");
     }
     if (curvature_window_ > min_lookahead_ + kEpsilon) {
         throw std::invalid_argument("curvature_window must not exceed min_lookahead");
-    }
-    if (!std::isfinite(wheel_radius_) || !std::isfinite(wheel_center_distance_) ||
-        !std::isfinite(max_wheel_angular_speed_) || wheel_radius_ < 0.0 ||
-        wheel_center_distance_ < 0.0 || max_wheel_angular_speed_ < 0.0 ||
-        wheel_mount_angles_deg_.size() != 3 ||
-        std::any_of(wheel_mount_angles_deg_.begin(), wheel_mount_angles_deg_.end(),
-                    [](double angle) { return !std::isfinite(angle); })) {
-        throw std::invalid_argument("Invalid omni wheel configuration");
     }
     if (max_wheel_angular_speed_ > 0.0) {
         if (wheel_radius_ <= 0.0 || wheel_center_distance_ <= 0.0) {
@@ -188,11 +180,6 @@ void PathFollowerNode::declareParameters()
     max_angular_acceleration_ = declare_parameter<double>("max_angular_acceleration", 4.0);
     heading_mode_ = declare_parameter<std::string>("heading_mode", "tangent");
     heading_gain_ = declare_parameter<double>("heading_gain", 2.0);
-    wheel_radius_ = declare_parameter<double>("wheel_radius", 0.0);
-    wheel_center_distance_ = declare_parameter<double>("wheel_center_distance", 0.0);
-    max_wheel_angular_speed_ = declare_parameter<double>("max_wheel_angular_speed", 0.0);
-    wheel_mount_angles_deg_ = declare_parameter<std::vector<double>>(
-        "wheel_mount_angles_deg", {0.0, 120.0, 240.0});
     min_lookahead_ = declare_parameter<double>("min_lookahead", 0.3);
     max_lookahead_ = declare_parameter<double>("max_lookahead", 0.9);
     lookahead_gain_ = declare_parameter<double>("lookahead_gain", 0.5);
@@ -447,6 +434,55 @@ void PathFollowerNode::onTimer()
         // 経路終端への射影が先に到達しても、横方向の残差を低速で解消する。
         desired_speed = std::min({max_speed_, goal_approach_speed_, 1.5 * goal_distance});
     }
+
+    /**
+     * 差動二輪用の修正
+     */
+    if (heading_mode_ == "diff") {
+        const double local_x =  std::cos(yaw) * dx + std::sin(yaw) * dy;
+        const double local_y = -std::sin(yaw) * dx + std::cos(yaw) * dy;
+        const double alpha = std::atan2(local_y, local_y);
+
+        double target_v = 0.0;
+        double target_w = 0.0;
+        if (std::abs(alpha) > M_PI / 3.0) {
+            // 注視点が大きく横〜後ろにある場合は、まずその場旋回で向きを合わせる
+            target_v = 0.0;
+            target_w = std::clamp(heading_gain_ * alpha, -max_angular_speed_, max_angular_acceleration_);
+        } else {
+            const double L_sq = std::max(local_x * local_x + local_y * local_y, kEpsilon);
+            const double curvature = 2.0 * local_y / L_sq;
+
+            target_v = desired_speed;
+            target_w = target_v * curvature;
+
+            if (std::abs(target_w) > max_acceleration_) {
+                const double scale = max_angular_acceleration_ / std::abs(target_w);
+                target_v *= scale;
+                target_w *= scale;
+            }
+        }
+
+        const double v_prev = std::hypot(command_vx_world_, command_vy_world_);
+        const double v_limit = (target_v < v_prev) ? max_deceleration_ : max_acceleration_;
+        const double cmd_v = std::clamp(target_v, v_prev - v_limit * dt, v_prev + v_limit * dt);
+        command_yaw_rate_ = std::clamp(target_w,
+            command_yaw_rate_ - max_angular_acceleration_ * dt,
+            command_yaw_rate_ + max_angular_acceleration_ * dt);
+
+        command_vx_world_ = cmd_v * std::cos(yaw);
+        command_vy_world_ = cmd_v * std::sin(yaw);
+
+        geometry_msgs::msg::TwistStamped command;
+        command.header.stamp = now();
+        command.twist.linear.x = cmd_v;
+        command.twist.linear.y = 0.0;
+        command.twist.angular.z = command_yaw_rate_;
+        cmd_pub_->publish(command);
+        return;
+    }
+
+    
     const double desired_vx = target_distance > kEpsilon ? desired_speed * dx / target_distance : 0.0;
     const double desired_vy = target_distance > kEpsilon ? desired_speed * dy / target_distance : 0.0;
     double desired_ax = (desired_vx - command_vx_world_) / dt;
@@ -489,23 +525,6 @@ void PathFollowerNode::onTimer()
     command.twist.linear.y = -std::sin(yaw) * command_vx_world_ +
                        std::cos(yaw) * command_vy_world_;
     command.twist.angular.z = command_yaw_rate_;
-    if (max_wheel_angular_speed_ > 0.0) {
-        double peak_wheel_speed = 0.0;
-        for (double angle_degrees : wheel_mount_angles_deg_) {
-            const double angle = angle_degrees * kRadiansPerDegree;
-            const double wheel_speed =
-                (-std::sin(angle) * command.twist.linear.x +
-                  std::cos(angle) * command.twist.linear.y +
-                  wheel_center_distance_ * command.twist.angular.z) / wheel_radius_;
-            peak_wheel_speed = std::max(peak_wheel_speed, std::abs(wheel_speed));
-        }
-        if (peak_wheel_speed > max_wheel_angular_speed_) {
-            const double scale = max_wheel_angular_speed_ / peak_wheel_speed;
-            command.twist.linear.x *= scale;
-            command.twist.linear.y *= scale;
-            command.twist.angular.z *= scale;
-        }
-    }
     cmd_pub_->publish(command);
 }
 
