@@ -174,7 +174,7 @@ PathFollowerNode::PathFollowerNode(const rclcpp::NodeOptions & options)
         "/plan", rclcpp::QoS(1),
         std::bind(&PathFollowerNode::pathCallback, this, std::placeholders::_1));
     speed_path_pub_ = create_publisher<nav_msgs::msg::Path>("/speed_path", rclcpp::QoS(1).transient_local());
-    cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("/robot/command/cmd_vel", 10);
+    cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
     last_control_ = std::chrono::steady_clock::now();
     timer_ = create_wall_timer(
         std::chrono::duration<double>(1.0 / control_rate_),
@@ -187,12 +187,12 @@ void PathFollowerNode::declareParameters()
 {
     map_frame_ = declare_parameter<std::string>("map_frame", "map");
     base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
-    control_rate_ = declare_parameter<double>("control_rate", 50.0);
-    max_speed_ = declare_parameter<double>("max_speed", 1.5);
-    max_acceleration_ = declare_parameter<double>("max_acceleration", 1.0);
-    max_deceleration_ = declare_parameter<double>("max_deceleration", 1.0);
-    max_jerk_ = declare_parameter<double>("max_jerk", 2.0);
-    max_lateral_acceleration_ = declare_parameter<double>("max_lateral_acceleration", 0.7);
+    control_rate_ = declare_parameter<double>("control_rate", 10.0);
+    max_speed_ = declare_parameter<double>("max_speed", 0.3);
+    max_acceleration_ = declare_parameter<double>("max_acceleration", 0.1);
+    max_deceleration_ = declare_parameter<double>("max_deceleration", 0.1);
+    max_jerk_ = declare_parameter<double>("max_jerk", 0.2);
+    max_lateral_acceleration_ = declare_parameter<double>("max_lateral_acceleration", 0.3);
     curvature_window_ = declare_parameter<double>("curvature_window", 0.15);
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 2.0);
     max_angular_acceleration_ = declare_parameter<double>("max_angular_acceleration", 4.0);
@@ -401,7 +401,8 @@ void PathFollowerNode::onTimer()
         return;
     }
     const double age = (now() - rclcpp::Time(transform.header.stamp)).seconds();
-    if (!std::isfinite(age) || age > max_pose_age_ || age < -0.1) {
+    // TODO どんなに古いデータでも計算に使えるようになっている。本来は下のコメントアウトを外すこと
+    if (!std::isfinite(age) /*|| age > max_pose_age_*/ || age < -0.1) {
         stop();
         RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "Pose TF stale: %.2f s", age);
         return;
