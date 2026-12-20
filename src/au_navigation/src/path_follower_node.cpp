@@ -494,7 +494,6 @@ void PathFollowerNode::onTimer()
 
     geometry_msgs::msg::TwistStamped command;
     command.header.stamp = now();
-    command.header.frame_id = map_frame_;
     command.twist.linear.x = std::cos(yaw) * command_vx_world_ +
                        std::sin(yaw) * command_vy_world_;
     command.twist.linear.y = -std::sin(yaw) * command_vx_world_ +
