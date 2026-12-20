@@ -132,22 +132,11 @@ PathFollowerNode::PathFollowerNode(const rclcpp::NodeOptions & options)
     }
     if (!std::isfinite(lookahead_gain_) || lookahead_gain_ < 0.0 ||
         min_lookahead_ > max_lookahead_ || map_frame_.empty() || base_frame_.empty() ||
-        (heading_mode_ != "fixed" && heading_mode_ != "hold" && heading_mode_ != "tangent" || heading_mode_ != "diff")) {
+        (heading_mode_ != "fixed" && heading_mode_ != "hold" && heading_mode_ != "tangent" && heading_mode_ != "diff")) {
         throw std::invalid_argument("Invalid path follower configuration");
     }
     if (curvature_window_ > min_lookahead_ + kEpsilon) {
         throw std::invalid_argument("curvature_window must not exceed min_lookahead");
-    }
-    if (max_wheel_angular_speed_ > 0.0) {
-        if (wheel_radius_ <= 0.0 || wheel_center_distance_ <= 0.0) {
-            throw std::invalid_argument("Wheel speed limit requires wheel radius and center distance");
-        }
-        const double wheel_speed_limit = wheel_radius_ * max_wheel_angular_speed_;
-        if (max_speed_ > wheel_speed_limit) {
-            RCLCPP_WARN(get_logger(), "max_speed %.2f m/s limited to %.2f m/s by wheel speed",
-                        max_speed_, wheel_speed_limit);
-            max_speed_ = wheel_speed_limit;
-        }
     }
 
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
