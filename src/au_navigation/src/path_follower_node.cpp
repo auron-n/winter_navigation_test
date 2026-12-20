@@ -167,7 +167,7 @@ void PathFollowerNode::declareParameters()
     curvature_window_ = declare_parameter<double>("curvature_window", 0.15);
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 2.0);
     max_angular_acceleration_ = declare_parameter<double>("max_angular_acceleration", 4.0);
-    heading_mode_ = declare_parameter<std::string>("heading_mode", "tangent");
+    heading_mode_ = declare_parameter<std::string>("heading_mode", "diff");
     heading_gain_ = declare_parameter<double>("heading_gain", 2.0);
     min_lookahead_ = declare_parameter<double>("min_lookahead", 0.3);
     max_lookahead_ = declare_parameter<double>("max_lookahead", 0.9);
