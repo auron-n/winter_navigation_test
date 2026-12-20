@@ -82,10 +82,6 @@ private:
     double max_angular_acceleration_;
     double heading_gain_;
     std::string heading_mode_;
-    double wheel_radius_;
-    double wheel_center_distance_;
-    double max_wheel_angular_speed_;
-    std::vector<double> wheel_mount_angles_deg_;
     double min_lookahead_;
     double max_lookahead_;
     double lookahead_gain_;
