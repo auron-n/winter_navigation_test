@@ -174,7 +174,7 @@ PathFollowerNode::PathFollowerNode(const rclcpp::NodeOptions & options)
         "/plan", rclcpp::QoS(1),
         std::bind(&PathFollowerNode::pathCallback, this, std::placeholders::_1));
     speed_path_pub_ = create_publisher<nav_msgs::msg::Path>("/speed_path", rclcpp::QoS(1).transient_local());
-    cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
+    cmd_pub_ = create_publisher<geometry_msgs::msg::TwistStamped>("/cmd_vel", 10);
     last_control_ = std::chrono::steady_clock::now();
     timer_ = create_wall_timer(
         std::chrono::duration<double>(1.0 / control_rate_),
@@ -219,7 +219,7 @@ void PathFollowerNode::stop()
     command_ax_world_ = 0.0;
     command_ay_world_ = 0.0;
     command_yaw_rate_ = 0.0;
-    cmd_pub_->publish(geometry_msgs::msg::Twist());
+    cmd_pub_->publish(geometry_msgs::msg::TwistStamped());
 }
 
 void PathFollowerNode::pathCallback(const nav_msgs::msg::Path::ConstSharedPtr msg)
@@ -492,27 +492,29 @@ void PathFollowerNode::onTimer()
         command_yaw_rate_ = std::clamp(command_yaw_rate_, -max_angular_speed_, max_angular_speed_);
     }
 
-    geometry_msgs::msg::Twist command;
-    command.linear.x = std::cos(yaw) * command_vx_world_ +
+    geometry_msgs::msg::TwistStamped command;
+    command.header.stamp = now();
+    command.header.frame_id = map_frame_;
+    command.twist.linear.x = std::cos(yaw) * command_vx_world_ +
                        std::sin(yaw) * command_vy_world_;
-    command.linear.y = -std::sin(yaw) * command_vx_world_ +
+    command.twist.linear.y = -std::sin(yaw) * command_vx_world_ +
                        std::cos(yaw) * command_vy_world_;
-    command.angular.z = command_yaw_rate_;
+    command.twist.angular.z = command_yaw_rate_;
     if (max_wheel_angular_speed_ > 0.0) {
         double peak_wheel_speed = 0.0;
         for (double angle_degrees : wheel_mount_angles_deg_) {
             const double angle = angle_degrees * kRadiansPerDegree;
             const double wheel_speed =
-                (-std::sin(angle) * command.linear.x +
-                  std::cos(angle) * command.linear.y +
-                  wheel_center_distance_ * command.angular.z) / wheel_radius_;
+                (-std::sin(angle) * command.twist.linear.x +
+                  std::cos(angle) * command.twist.linear.y +
+                  wheel_center_distance_ * command.twist.angular.z) / wheel_radius_;
             peak_wheel_speed = std::max(peak_wheel_speed, std::abs(wheel_speed));
         }
         if (peak_wheel_speed > max_wheel_angular_speed_) {
             const double scale = max_wheel_angular_speed_ / peak_wheel_speed;
-            command.linear.x *= scale;
-            command.linear.y *= scale;
-            command.angular.z *= scale;
+            command.twist.linear.x *= scale;
+            command.twist.linear.y *= scale;
+            command.twist.angular.z *= scale;
         }
     }
     cmd_pub_->publish(command);
