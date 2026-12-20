@@ -187,16 +187,16 @@ void PathFollowerNode::declareParameters()
 {
     map_frame_ = declare_parameter<std::string>("map_frame", "map");
     base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
-    control_rate_ = declare_parameter<double>("control_rate", 10.0);
+    control_rate_ = declare_parameter<double>("control_rate", 20.0);
     max_speed_ = declare_parameter<double>("max_speed", 0.3);
-    max_acceleration_ = declare_parameter<double>("max_acceleration", 0.1);
-    max_deceleration_ = declare_parameter<double>("max_deceleration", 0.1);
+    max_acceleration_ = declare_parameter<double>("max_acceleration", 0.3);
+    max_deceleration_ = declare_parameter<double>("max_deceleration", 0.3);
     max_jerk_ = declare_parameter<double>("max_jerk", 0.2);
     max_lateral_acceleration_ = declare_parameter<double>("max_lateral_acceleration", 0.3);
     curvature_window_ = declare_parameter<double>("curvature_window", 0.15);
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 2.0);
     max_angular_acceleration_ = declare_parameter<double>("max_angular_acceleration", 4.0);
-    heading_mode_ = declare_parameter<std::string>("heading_mode", "fixed");
+    heading_mode_ = declare_parameter<std::string>("heading_mode", "tangent");
     heading_gain_ = declare_parameter<double>("heading_gain", 2.0);
     wheel_radius_ = declare_parameter<double>("wheel_radius", 0.0);
     wheel_center_distance_ = declare_parameter<double>("wheel_center_distance", 0.0);
